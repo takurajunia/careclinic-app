@@ -4,24 +4,40 @@ import 'screens/patients/patient_list_screen.dart';
 import 'screens/appointments/appointment_list_screen.dart';
 import 'screens/consultations/consultation_list_screen.dart';
 import 'screens/claims/claim_list_screen.dart';
+import 'screens/login_screen.dart';
+import 'services/api_service.dart';
 
-void main() {
-  runApp(const CareclinicApp());
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final signedIn = await ApiService.loadSavedToken();
+
+  ApiService.onUnauthorized = () {
+    navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  };
+
+  runApp(CareclinicApp(signedIn: signedIn));
 }
 
 class CareclinicApp extends StatelessWidget {
-  const CareclinicApp({super.key});
+  final bool signedIn;
+  const CareclinicApp({super.key, this.signedIn = false});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'CareClinic',
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0077B6)),
         useMaterial3: true,
       ),
-      home: const MainScreen(),
+      home: signedIn ? const MainScreen() : const LoginScreen(),
     );
   }
 }

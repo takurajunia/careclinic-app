@@ -1,0 +1,35 @@
+workflows:
+  android-release:
+    name: Android release (.aab for Google Play)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      java: 17
+      android_signing:
+        # Reference name of the upload keystore you add in Codemagic:
+        # Teams > (your team) > Code signing identities > Android keystores
+        - careclinic_upload_key
+      vars:
+        # Your Railway backend's public URL, ending in /api (must be https).
+        API_BASE_URL: "https://REPLACE-WITH-YOUR-RAILWAY-DOMAIN/api"
+    scripts:
+      - name: Check API URL
+        script: |
+          case "$API_BASE_URL" in
+            *REPLACE-WITH*) echo "Set API_BASE_URL in codemagic.yaml to your Railway URL"; exit 1 ;;
+            https://*/api) echo "Using API: $API_BASE_URL" ;;
+            *) echo "API_BASE_URL must start with https:// and end with /api"; exit 1 ;;
+          esac
+          code=$(curl -s -o /dev/null -w "%{http_code}" "${API_BASE_URL%/api}/up" || true)
+          echo "Health check ${API_BASE_URL%/api}/up -> HTTP $code"
+      - name: Get packages
+        script: flutter pub get
+      - name: Build app bundle
+        script: |
+          flutter build appbundle --release \
+            --build-number=$BUILD_NUMBER \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/mapping/release/mapping.txt

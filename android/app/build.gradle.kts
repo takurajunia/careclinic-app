@@ -4,8 +4,20 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing. On Codemagic, the keystore uploaded under
+// Team settings > Code signing identities is exposed as CM_KEYSTORE_* variables.
+// Locally, you can instead create android/key.properties (git-ignored) with
+// storeFile, storePassword, keyAlias, keyPassword.
+val keystoreProperties = java.util.Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+val hasReleaseSigning =
+    System.getenv("CM_KEYSTORE_PATH") != null || keystorePropertiesFile.exists()
+
 android {
-    namespace = "com.example.careclinic_app"
+    namespace = "com.takurajunia.careclinic"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,21 +27,43 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.careclinic_app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // Permanent once the first build is uploaded to Google Play.
+        applicationId = "com.takurajunia.careclinic"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            val cmPath = System.getenv("CM_KEYSTORE_PATH")
+            if (cmPath != null) {
+                storeFile = file(cmPath)
+                storePassword = System.getenv("CM_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CM_KEY_ALIAS")
+                keyPassword = System.getenv("CM_KEY_PASSWORD")
+            } else if (keystorePropertiesFile.exists()) {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = when {
+                hasReleaseSigning -> signingConfigs.getByName("release")
+                // Never let CI produce a debug-signed bundle that Play would reject.
+                System.getenv("CI") != null -> throw GradleException(
+                    "Release signing is not configured. In codemagic.yaml, android_signing must " +
+                        "reference a keystore uploaded to Codemagic."
+                )
+                // Local `flutter run --release` without a keystore still works.
+                else -> signingConfigs.getByName("debug")
+            }
         }
     }
 }

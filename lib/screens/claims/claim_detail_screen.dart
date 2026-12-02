@@ -43,7 +43,21 @@ class _ClaimDetailScreenState extends State<ClaimDetailScreen> {
   }
 
   Future<void> _exportPdf() async {
-    final url = '${ApiService.baseUrl}/claims/${widget.claimId}/export-pdf';
+    // The export endpoint needs auth, but the browser can't send our token,
+    // so ask the API for a short-lived signed download link instead.
+    String url;
+    try {
+      final data = await ApiService.get('claims/${widget.claimId}/export-link');
+      if (data is! Map || data['url'] is! String) {
+        throw Exception('No download link returned');
+      }
+      url = data['url'] as String;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not prepare the PDF download')));
+      return;
+    }
 
     try {
       final opened = await _browserChannel
