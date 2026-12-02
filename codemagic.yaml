@@ -12,7 +12,7 @@ workflows:
         - careclinic_upload_key
       vars:
         # Your Railway backend's public URL, ending in /api (must be https).
-        API_BASE_URL: "https://REPLACE-WITH-YOUR-RAILWAY-DOMAIN/api"
+        API_BASE_URL: "https://careclinic-api-production.up.railway.app/api"
     scripts:
       - name: Check API URL
         script: |
