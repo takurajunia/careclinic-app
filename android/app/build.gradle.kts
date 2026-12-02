@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -8,10 +11,10 @@ plugins {
 // Team settings > Code signing identities is exposed as CM_KEYSTORE_* variables.
 // Locally, you can instead create android/key.properties (git-ignored) with
 // storeFile, storePassword, keyAlias, keyPassword.
-val keystoreProperties = java.util.Properties()
+val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+    FileInputStream(keystorePropertiesFile).use { stream -> keystoreProperties.load(stream) }
 }
 val hasReleaseSigning =
     System.getenv("CM_KEYSTORE_PATH") != null || keystorePropertiesFile.exists()
